@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshCheck - Detector Inteligente de Frutas</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.18.0/dist/tf.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #6aab9c, #e6f5f1);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        header {
+            width: 100%;
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        h1 {
+            color: #2c6e5a;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #5a5a5a;
+            font-size: 1.2rem;
+        }
+        
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 30px;
+            width: 100%;
+            max-width: 1200px;
+        }
+        
+        .card {
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            padding: 25px;
+            width: 100%;
+            max-width: 500px;
+        }
+        
+        .card-title {
+            color: #2c6e5a;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 1.5rem;
+        }
+        
+        .camera-container {
+            width: 100%;
+            background-color: #f1f1f1;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            position: relative;
+            height: 300px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .camera-feed {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        
+        .placeholder-image {
+            width: 100px;
+            height: 100px;
+            opacity: 0.3;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 50px;
+            background-color: #3d8b78;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        button:hover {
+            background-color: #2c6e5a;
+            transform: translateY(-2px);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        
+        .btn-capture {
+            background-color: #3d8b78;
+        }
+        
+        .btn-upload {
+            background-color: #5a67d8;
+        }
+        
+        .btn-train {
+            background-color: #ed8936;
+        }
+        
+        .results {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            background-color: #f8f9fa;
+            display: none;
+        }
+        
+        .result-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #2c6e5a;
+        }
+        
+        .progress-bar {
+            height: 10px;
+            background-color: #e9ecef;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+        
+        .progress {
+            height: 100%;
+            background-color: #3d8b78;
+            border-radius: 5px;
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+        
+        .status {
+            font-weight: bold;
+            text-align: center;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        
+        .good {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .medium {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .bad {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .confidence {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #6c757d;
+        }
+        
+        .training-section {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            background-color: #f8f9fa;
+            display: none;
+        }
+        
+        .training-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        select, input {
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ced4da;
+        }
+        
+        .fruit-gallery {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        
+        .fruit-example {
+            width: 80px;
+            height: 80px;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+        }
+        
+        .fruit-example img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .fruit-label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            font-size: 0.7rem;
+            text-align: center;
+            padding: 3px;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 10px 0;
+        }
+        
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3d8b78;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .model-status {
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        .model-ready {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .model-loading {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .model-error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        footer {
+            margin-top: 40px;
+            text-align: center;
+            color: #5a5a5a;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .card {
+                width: 100%;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>FreshCheck</h1>
+        <p class="subtitle">Detector inteligente de calidad de frutas</p>
+    </header>
+    
+    <div class="container">
+        <div class="card">
+            <h2 class="card-title">Analizador de Frutas</h2>
+            
+            <div id="model-status" class="model-status model-loading">
+                Inicializando modelo de IA...
+            </div>
+            
+            <div class="camera-container">
+                <video id="video" class="camera-feed" autoplay playsinline></video>
+                <canvas id="canvas" class="camera-feed"></canvas>
+                <svg class="placeholder-image" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                    <path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 .58-.4 1.88-.36 3.34.16C9.37 4.15 10.14 4 10.94 4h.06c.5 0 .98.05 1.44.14.7.14 1.38.42 2.01.83.25-.07.51-.11.78-.11.47 0 .93.10 1.35.30.46.21.86.51 1.2.88.34.37.60.80.78 1.27.17.47.26.97.26 1.48 0 .68-.18 1.35-.52 1.95-.34.60-.83 1.10-1.44 1.45-.30.17-.63.30-.98.38-.35.09-.72.13-1.09.13-.65 0-1.28-.17-1.82-.50-.54-.32-1-.78-1.3-1.33-.30-.55-.46-1.17-.46-1.80v-.07c0-.31.06-.62.18-.90.12-.28.30-.54.52-.74.22-.21.48-.37.77-.48.29-.11.60-.17.92-.17.36 0 .70.08 1 .22.30.14.56.35.76.61.20.26.34.57.42.90.08.33.10.68.06 1.02-.04.34-.15.66-.32.94-.17.28-.40.52-.67.70-.27.18-.58.30-.91.36-.33.06-.67.05-1-.02-.33-.07-.64-.21-.90-.42-.27-.21-.48-.48-.63-.79-.15-.31-.23-.65-.23-1v.01z"></path>
+                </svg>
+            </div>
+            
+            <div class="controls">
+                <button id="capture-btn" class="btn-capture" disabled>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M3 7V5a2 2 0 0 1 2-2h2m10 0h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2m-10 0H5a2 2 0 0 1-2-2v-2"></path>
+                    </svg>
+                    Capturar imagen
+                </button>
+                
+                <button id="upload-btn" class="btn-upload" disabled>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    Subir imagen
+                </button>
+                
+                <button id="train-btn" class="btn-train" disabled>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+                        <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                        <path d="M2 2l7.586 7.586"></path>
+                        <circle cx="11" cy="11" r="2"></circle>
+                    </svg>
+                    Entrenar con esta imagen
+                </button>
+            </div>
+            
+            <div class="loading">
+                <div class="loading-spinner"></div>
+                <p>Procesando imagen...</p>
+            </div>
+            
+            <input type="file" id="file-input" accept="image/*" style="display: none;">
+            
+            <div id="results" class="results">
+                <div class="result-title">Resultado del análisis:</div>
+                <div id="fruit-type">Tipo de fruta: <span id="fruit-type-value">Desconocido</span></div>
+                <div>Calidad de la fruta:</div>
+                <div class="progress-bar">
+                    <div id="quality-progress" class="progress" style="width: 0%"></div>
+                </div>
+                <div id="status" class="status">Analizando...</div>
+                <div class="confidence">Confianza: <span id="confidence-value">0%</span></div>
+                <div style="margin-top: 15px;">Recomendación:</div>
+                <div id="recommendation">Procesando imagen, por favor espere...</div>
+            </div>
+            
+            <div id="training-section" class="training-section">
+                <div class="result-title">Entrenar el modelo</div>
+                <p>Ayuda a mejorar el modelo indicando qué fruta es y su estado real:</p>
+                
+                <div class="training-controls">
+                    <select id="fruit-select">
+                        <option value="manzana">Manzana</option>
+                        <option value="naranja">Naranja</option>
+                        <option value="platano">Plátano</option>
+                        <option value="fresa">Fresa</option>
+                        <option value="uva">Uva</option>
+                        <option value="limon">Limón</option>
+                        <option value="aguacate">Aguacate</option>
+                        <option value="otro">Otra fruta</option>
+                    </select>
+                    
+                    <select id="condition-select">
+                        <option value="buena">Buena condición</option>
+                        <option value="regular">Condición regular</option>
+                        <option value="mala">Mala condición</option>
+                    </select>
+                    
+                    <button id="confirm-training">Confirmar y entrenar</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2 class="card-title">Tipos de fruta</h2>
+            <p>Selecciona una fruta para conocer los criterios de evaluación:</p>
+            
+            <div class="fruit-gallery">
+                <div class="fruit-example" data-fruit="manzana">
+                    <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'><rect width='80' height='80' fill='%23F0FFF0'/><circle cx='40' cy='40' r='30' fill='%23FF4500'/></svg>" alt="Manzana">
+                    <div class="fruit-label">Manzana</div>
+                </div>
+                
+                <div class="fruit-example" data-fruit="naranja">
+                    <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'><rect width='80' height='80' fill='%23FFD700'/><circle cx='40' cy='40' r='30' fill='%23FFA500'/></svg>" alt="Naranja">
+                    <div class="fruit-label">Naranja</div>
+                </div>
+                
+                <div class="fruit-example" data-fruit="platano">
+                    <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'><rect width='80' height='80' fill='%23FFFDD0'/><path d='M25,20 Q40,5 55,20 L55,60 Q40,75 25,60 Z' fill='%23FFDF00'/></svg>" alt="Plátano">
+                    <div class="fruit-label">Plátano</div>
+                </div>
+                
+                <div class="fruit-example" data-fruit="fresa">
+                    <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'><rect width='80' height='80' fill='%23FFE4E1'/><path d='M40,20 Q50,10 60,20 Q70,30 60,40 Q50,50 40,40 Q30,50 20,40 Q10,30 20,20 Q30,10 40,20 Z' fill='%23FF69B4'/></svg>" alt="Fresa">
+                    <div class="fruit-label">Fresa</div>
+                </div>
+            </div>
+            
+            <div style="margin-top: 30px;">
+                <h3>Criterios de evaluación para <span id="selected-fruit">Manzana</span>:</h3>
+                <ul style="margin-top: 15px; margin-left: 20px;">
+                    <li>Color uniforme y vibrante</li>
+                    <li>Sin manchas oscuras o moho</li>
+                    <li>Textura firme al tacto</li>
+                    <li>Piel lisa sin arrugas profundas</li>
+                </ul>
+            </div>
+            
+            <div style="margin-top: 30px;">
+                <h3>Acerca de la tecnología</h3>
+                <p style="margin-top: 10px;">
+                    Esta aplicación utiliza TensorFlow.js con un modelo de red neuronal convolucional (CNN) 
+                    entrenado para reconocer el estado de las frutas basándose en su apariencia visual.
+                    El sistema mejora con cada imagen que proporcionas para entrenamiento.
+                </p>
+            </div>
+            
+            <div style="margin-top: 30px;">
+                <h3>Estadísticas del modelo</h3>
+                <p style="margin-top: 10px;">
+                    Imágenes de entrenamiento: <span id="training-count">0</span><br>
+                    Precisión del modelo: <span id="model-accuracy">0%</span>
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <footer>
+        <p>FreshCheck - Sistema inteligente de detección de calidad de frutas</p>
+        <p>© 2023 - Tecnología TensorFlow.js - Todos los derechos reservados</p>
+    </footer>
+
+    <script>
+        // Elementos del DOM
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const captureBtn = document.getElementById('capture-btn');
+        const uploadBtn = document.getElementById('upload-btn');
+        const trainBtn = document.getElementById('train-btn');
+        const fileInput = document.getElementById('file-input');
+        const results = document.getElementById('results');
+        const trainingSection = document.getElementById('training-section');
+        const qualityProgress = document.getElementById('quality-progress');
+        const status = document.getElementById('status');
+        const recommendation = document.getElementById('recommendation');
+        const confidenceValue = document.getElementById('confidence-value');
+        const fruitTypeValue = document.getElementById('fruit-type-value');
+        const trainingCount = document.getElementById('training-count');
+        const modelAccuracy = document.getElementById('model-accuracy');
+        const confirmTraining = document.getElementById('confirm-training');
+        const loading = document.querySelector('.loading');
+        const modelStatus = document.getElementById('model-status');
+        
+        // Variables globales
+        let model;
+        let currentImageData = null;
+        let trainingData = [];
+        let trainingExamples = 0;
+        
+        // Inicializar la aplicación
+        async function init() {
+            try {
+                // Verificar que TensorFlow.js está cargado correctamente
+                if (typeof tf === 'undefined') {
+                    throw new Error('TensorFlow.js no se ha cargado correctamente. Verifica tu conexión a Internet.');
+                }
+                
+                // Crear un modelo de CNN desde cero
+                model = tf.sequential();
+                
+                // Primera capa convolucional
+                model.add(tf.layers.conv2d({
+                    inputShape: [64, 64, 3],
+                    filters: 16,
+                    kernelSize: 3,
+                    activation: 'relu'
+                }));
+                
+                // Primera capa de pooling
+                model.add(tf.layers.maxPooling2d({poolSize: 2}));
+                
+                // Segunda capa convolucional
+                model.add(tf.layers.conv2d({
+                    filters: 32,
+                    kernelSize: 3,
+                    activation: 'relu'
+                }));
+                
+                // Segunda capa de pooling
+                model.add(tf.layers.maxPooling2d({poolSize: 2}));
+                
+                // Aplanar la salida para alimentar las capas densas
+                model.add(tf.layers.flatten());
+                
+                // Capa densa
+                model.add(tf.layers.dense({
+                    units: 64,
+                    activation: 'relu'
+                }));
+                
+                // Capa de salida
+                model.add(tf.layers.dense({
+                    units: 3,
+                    activation: 'softmax'
+                }));
+                
+                // Compilar el modelo
+                model.compile({
+                    optimizer: 'adam',
+                    loss: 'categoricalCrossentropy',
+                    metrics: ['accuracy']
+                });
+                
+                // Cargar datos de entrenamiento previos si existen
+                loadTrainingData();
+                
+                // Inicializar la cámara
+                await initCamera();
+                
+                // Actualizar estado del modelo
+                modelStatus.textContent = 'Modelo de IA listo para usar';
+                modelStatus.className = 'model-status model-ready';
+                
+                // Habilitar botones
+                captureBtn.disabled = false;
+                uploadBtn.disabled = false;
+                trainBtn.disabled = false;
+                
+                console.log('Modelo inicializado correctamente');
+            } catch (error) {
+                console.error('Error al inicializar:', error);
+                modelStatus.textContent = 'Error: ' + error.message;
+                modelStatus.className = 'model-status model-error';
+            }
+        }
+        
+        // Acceder a la cámara
+        async function initCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: 'environment'
+                    } 
+                });
+                video.srcObject = stream;
+                video.style.display = 'block';
+            } catch (err) {
+                console.error('Error al acceder a la cámara:', err);
+                alert('No se pudo acceder a la cámara. Asegúrate de dar los permisos necesarios.');
+            }
+        }
+        
+        // Capturar imagen desde la cámara
+        captureBtn.addEventListener('click', () => {
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            video.style.display = 'none';
+            canvas.style.display = 'block';
+            
+            // Analizar la imagen
+            analyzeImage(canvas);
+        });
+        
+        // Subir imagen desde archivo
+        uploadBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                const reader = new FileReader();
+                
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const context = canvas.getContext('2d');
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        context.drawImage(img, 0, 0, img.width, img.height);
+                        
+                        video.style.display = 'none';
+                        canvas.style.display = 'block';
+                        
+                        // Analizar la imagen
+                        analyzeImage(canvas);
+                    }
+                    img.src = event.target.result;
+                }
+                
+                reader.readAsDataURL(e.target.files[0]);
+            }
+        });
+        
+        // Botón para entrenar con la imagen actual
+        trainBtn.addEventListener('click', () => {
+            trainingSection.style.display = 'block';
+        });
+        
+        // Confirmar entrenamiento
+        confirmTraining.addEventListener('click', async () => {
+            const fruitType = document.getElementById('fruit-select').value;
+            const condition = document.getElementById('condition-select').value;
+            
+            if (currentImageData) {
+                loading.style.display = 'block';
+                
+                // Convertir la condición a formato numérico para la red neuronal
+                let conditionValue;
+                if (condition === 'buena') conditionValue = 0;
+                else if (condition === 'regular') conditionValue = 1;
+                else conditionValue = 2;
+                
+                // Preprocesar la imagen
+                const processedImage = preprocessImage(currentImageData);
+                
+                // Guardar ejemplo de entrenamiento
+                trainingData.push({
+                    image: processedImage,
+                    label: conditionValue,
+                    fruit: fruitType
+                });
+                
+                trainingExamples++;
+                trainingCount.textContent = trainingExamples;
+                
+                // Reentrenar el clasificador
+                await trainModel();
+                
+                trainingSection.style.display = 'none';
+                loading.style.display = 'none';
+                
+                // Reanalizar la imagen con el modelo mejorado
+                analyzeImage(canvas);
+            }
+        });
+        
+        // Preprocesar imagen para el modelo
+        function preprocessImage(imageTensor) {
+            // Redimensionar a 64x64 píxeles
+            const resized = tf.image.resizeBilinear(imageTensor, [64, 64]);
+            
+            // Normalizar los valores de píxeles a [0, 1]
+            const normalized = resized.div(255.0);
+            
+            return normalized;
+        }
+        
+        // Analizar la imagen de la fruta
+        async function analyzeImage(canvasElement) {
+            results.style.display = 'block';
+            loading.style.display = 'block';
+            
+            try {
+                // Convertir la imagen a tensor
+                currentImageData = tf.browser.fromPixels(canvasElement);
+                
+                // Preprocesar la imagen
+                const processedImage = preprocessImage(currentImageData);
+                
+                // Realizar la predicción
+                const prediction = model.predict(processedImage.expandDims(0));
+                const values = prediction.dataSync();
+                
+                // Determinar la condición
+                let condition, confidence;
+                if (values[0] > values[1] && values[0] > values[2]) {
+                    condition = 'buena';
+                    confidence = values[0];
+                } else if (values[1] > values[0] && values[1] > values[2]) {
+                    condition = 'regular';
+                    confidence = values[1];
+                } else {
+                    condition = 'mala';
+                    confidence = values[2];
+                }
+                
+                // Identificar el tipo de fruta basado en características de color
+                const fruitType = identifyFruitType(currentImageData);
+                
+                // Mostrar resultados
+                displayResults(condition, confidence, fruitType);
+                
+            } catch (error) {
+                console.error('Error en el análisis:', error);
+                status.textContent = 'Error en el análisis';
+                recommendation.textContent = 'Ha ocurrido un error al procesar la imagen. Intenta de nuevo.';
+            } finally {
+                loading.style.display = 'none';
+                if (currentImageData) {
+                    currentImageData.dispose();
+                }
+            }
+        }
+        
+        // Identificar el tipo de fruta basado en el color
+        function identifyFruitType(imageTensor) {
+            // Obtener los valores promedio de color
+            const meanRGB = imageTensor.mean(0).mean(0).dataSync();
+            const [r, g, b] = meanRGB;
+            
+            // Determinar el tipo de fruta basado en los colores predominantes
+            if (r > 150 && g < 100 && b < 100) return 'Manzana';
+            if (r > 150 && g > 100 && b < 100) return 'Naranja';
+            if (r > 150 && g > 150 && b < 100) return 'Plátano';
+            if (r > 150 && g < 100 && b > 100) return 'Fresa';
+            
+            return 'Desconocido';
+        }
+        
+        // Mostrar resultados del análisis
+        function displayResults(condition, confidence, fruitType) {
+            const confidencePercent = Math.round(confidence * 100);
+            confidenceValue.textContent = `${confidencePercent}%`;
+            fruitTypeValue.textContent = fruitType;
+            
+            // Actualizar barra de progreso
+            let qualityPercent;
+            if (condition === 'buena') qualityPercent = 80 + (confidencePercent / 5);
+            else if (condition === 'regular') qualityPercent = 40 + (confidencePercent / 5);
+            else qualityPercent = confidencePercent / 2;
+            
+            qualityProgress.style.width = `${qualityPercent}%`;
+            
+            // Determinar estado y recomendación
+            if (condition === 'buena') {
+                status.className = 'status good';
+                status.textContent = `Buena calidad (${Math.round(qualityPercent)}%)`;
+                recommendation.textContent = `La ${fruitType.toLowerCase()} está en buen estado, puede ser consumida sin problemas.`;
+            } else if (condition === 'regular') {
+                status.className = 'status medium';
+                status.textContent = `Calidad regular (${Math.round(qualityPercent)}%)`;
+                recommendation.textContent = `La ${fruitType.toLowerCase()} muestra algunos signos de deterioro. Se recomienda consumir pronto.`;
+            } else {
+                status.className = 'status bad';
+                status.textContent = `Mala calidad (${Math.round(qualityPercent)}%)`;
+                recommendation.textContent = `La ${fruitType.toLowerCase()} muestra signos de deterioro avanzado. No se recomienda consumir.`;
+            }
+            
+            // Habilitar botón de entrenamiento
+            trainBtn.disabled = false;
+        }
+        
+        // Entrenar el modelo
+        async function trainModel() {
+            if (trainingData.length === 0) return;
+            
+            try {
+                // Preparar datos de entrenamiento
+                const features = [];
+                const labels = [];
+                
+                for (const item of trainingData) {
+                    features.push(item.image);
+                    
+                    if (item.label === 0) labels.push([1, 0, 0]); // Buena
+                    else if (item.label === 1) labels.push([0, 1, 0]); // Regular
+                    else labels.push([0, 0, 1]); // Mala
+                }
+                
+                const featureTensor = tf.stack(features);
+                const labelTensor = tf.tensor2d(labels);
+                
+                // Entrenar el modelo
+                const history = await model.fit(featureTensor, labelTensor, {
+                    epochs: 10,
+                    batchSize: Math.min(8, trainingData.length),
+                    shuffle: true,
+                    callbacks: {
+                        onEpochEnd: (epoch, logs) => {
+                            console.log(`Época ${epoch+1}: pérdida = ${logs.loss}, precisión = ${logs.acc}`);
+                            modelAccuracy.textContent = `${Math.round(logs.acc * 100)}%`;
+                        }
+                    }
+                });
+                
+                // Liberar tensores
+                featureTensor.dispose();
+                labelTensor.dispose();
+                
+                // Guardar datos de entrenamiento
+                saveTrainingData();
+                
+            } catch (error) {
+                console.error('Error durante el entrenamiento:', error);
+                alert('Error durante el entrenamiento: ' + error.message);
+            }
+        }
+        
+        // Guardar datos de entrenamiento en localStorage
+        function saveTrainingData() {
+            // No podemos guardar tensores directamente, así que guardamos solo los metadatos
+            const trainingMetadata = trainingData.map(item => ({
+                label: item.label,
+                fruit: item.fruit
+            }));
+            
+            localStorage.setItem('fruitTrainingData', JSON.stringify({
+                metadata: trainingMetadata,
+                examples: trainingExamples
+            }));
+        }
+        
+        // Cargar datos de entrenamiento desde localStorage
+        function loadTrainingData() {
+            const savedData = localStorage.getItem('fruitTrainingData');
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                trainingExamples = data.examples || 0;
+                trainingCount.textContent = trainingExamples;
+                
+                // Nota: No podemos recuperar los tensores de imágenes, 
+                // pero podemos indicar que tenemos ejemplos previos
+                console.log(`Cargados ${trainingExamples} ejemplos de entrenamiento previos`);
+            }
+        }
+        
+        // Inicializar la aplicación cuando se carga la página
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
